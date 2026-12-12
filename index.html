@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deutsch-Jozsa Algorithm Simulator: Constant vs Balanced Oracles</title>
+<meta name="description" content="Interactive Deutsch-Jozsa algorithm simulator. Pick a constant or balanced oracle, query it classically, then run the quantum circuit and watch one query decide the answer.">
+<link rel="canonical" href="https://myhlow.github.io/deutsch-jozsa-simulator/">
+<style>
+  :root{--navy:#1a2f45;--ink:#2c3e50;--muted:#566573;--blue:#1e5c87;--green:#117a65;--purple:#6c3483;--gold:#b7950b;--red:#c0392b;--line:#d5e8f0;--bg:#f4f8fb}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6}
+  header{background:var(--navy);color:#e8f4f8;padding:28px 20px}
+  header .wrap{max-width:980px;margin:0 auto}
+  header .tag{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#7fb3d3}
+  header h1{margin:6px 0 8px;font-size:28px;line-height:1.25;color:#fff}
+  header p{margin:0;color:#a9cce3;max-width:760px}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;margin:0 0 20px;overflow:hidden}
+  .card h2{margin:0;padding:12px 18px;color:#fff;font-size:17px}
+  .card .body{padding:16px 18px}
+  .h-blue{background:var(--blue)}.h-green{background:var(--green)}.h-purple{background:var(--purple)}.h-gold{background:var(--gold)}.h-navy{background:#2c3e50}
+  .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  label{font-weight:600;font-size:14px}
+  select,button{font:inherit;font-size:14px;border-radius:6px;border:1px solid #b9cbd8;padding:7px 12px;background:#fff;color:var(--ink)}
+  button{cursor:pointer;background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+  button.secondary{background:#fff;color:var(--blue)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .tt{display:grid;gap:6px;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));margin-top:12px}
+  .cell{border:1px solid var(--line);border-radius:6px;text-align:center;padding:6px 4px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#f8fbfd;user-select:none}
+  .cell .x{color:var(--muted)}
+  .cell .f{font-size:18px;font-weight:700}
+  .cell.one .f{color:var(--red)} .cell.zero .f{color:var(--green)}
+  .cell.hidden .f{color:#9aa9b5}
+  .cell.queried{outline:2px solid var(--gold)}
+  .cell.editable{cursor:pointer}
+  .status{margin-top:10px;font-size:14px;padding:8px 12px;border-radius:6px;background:#eaf4fb;border-left:4px solid #2980b9}
+  .status.warn{background:#fef9e7;border-left-color:#f39c12}
+  .status.ok{background:#e9f7ef;border-left-color:#27ae60}
+  .status.bad{background:#fdedec;border-left-color:var(--red)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}header h1{font-size:23px}}
+  .steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+  .steps button{background:#fff;color:var(--purple);border-color:var(--purple)}
+  .steps button.active{background:var(--purple);color:#fff}
+  .bars{display:flex;align-items:center;gap:3px;height:180px;border-top:1px dashed #cbd5e1;border-bottom:1px dashed #cbd5e1;position:relative;margin:8px 0 4px;padding:0 2px}
+  .bars .axis{position:absolute;left:0;right:0;top:50%;border-top:1px solid #94a3b8}
+  .bar{flex:1;position:relative;height:100%}
+  .bar .fill{position:absolute;left:8%;right:8%;border-radius:2px;transition:all .35s}
+  .bar .lbl{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;color:var(--muted)}
+  .barlabels{height:22px}
+  .readout{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:var(--navy);color:#e8f4f8;border-radius:6px;padding:10px 14px;white-space:pre-wrap;margin-top:10px}
+  .big{font-size:20px;font-weight:700}
+  svg text{font-family:ui-monospace,Menlo,Consolas,monospace}
+  .circ{overflow-x:auto;background:#fbfdff;border:1px solid var(--line);border-radius:6px;padding:8px}
+  table.cmp{width:100%;border-collapse:collapse;font-size:14px}
+  table.cmp tr.hd{background:#1a5276;color:#fff}
+  table.cmp th,table.cmp td{padding:8px 10px;border:1px solid #e0eaf0;text-align:left}
+  a{color:var(--blue)}
+  footer{max-width:980px;margin:0 auto;padding:10px 20px 40px;font-size:13px;color:var(--muted)}
+  .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px;background:#eaf4fb;color:var(--blue)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="tag">Quantum Series &middot; Interactive Simulator</div>
+  <h1>Deutsch-Jozsa Algorithm Simulator</h1>
+  <p>Pick an oracle that is either constant or balanced. Try to tell which by querying it classically, then run the quantum circuit and see a single query decide the answer.</p>
+</div></header>
+
+<main>
+  <section class="card">
+    <h2 class="h-blue">1 &middot; Choose the oracle f(x)</h2>
+    <div class="body">
+      <div class="row">
+        <label for="n">Input qubits n</label>
+        <select id="n">
+          <option value="1">1 (Deutsch's algorithm)</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
+        </select>
+        <label for="oracle">Oracle</label>
+        <select id="oracle">
+          <option value="mystery">Mystery (hidden, guess it)</option>
+          <option value="c0">Constant: f(x) = 0</option>
+          <option value="c1">Constant: f(x) = 1</option>
+          <option value="parity">Balanced: parity of selected bits</option>
+          <option value="random">Balanced: random</option>
+          <option value="custom">Custom (click cells to edit)</option>
+        </select>
+        <button id="newMystery" class="secondary">New mystery</button>
+      </div>
+      <div class="row" id="maskRow" style="margin-top:10px"></div>
+      <div class="tt" id="tt"></div>
+      <div class="status" id="ttStatus"></div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2 class="h-gold">2 &middot; Classical approach</h2>
+      <div class="body">
+        <p style="margin-top:0">Tap any input in the table above to query the oracle once. You can stop as soon as you are certain.</p>
+        <div class="row"><span class="pill" id="qCount">Queries: 0</span><span class="pill" id="worst"></span></div>
+        <div class="status" id="classicalStatus">No queries yet.</div>
+        <div class="row" style="margin-top:10px"><button class="secondary" id="resetClassical">Reset queries</button></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="h-purple">3 &middot; Quantum approach (1 query)</h2>
+      <div class="body">
+        <div class="steps" id="steps">
+          <button data-s="0">|&phi;&#8320;&#10217; start</button>
+          <button data-s="1">|&phi;&#8321;&#10217; after H</button>
+          <button data-s="2">|&phi;&#8322;&#10217; after oracle</button>
+          <button data-s="3">|&phi;&#8323;&#10217; after H</button>
+        </div>
+        <div class="bars" id="bars"><div class="axis"></div></div>
+        <div class="barlabels"></div>
+        <div style="font-size:13px;color:var(--muted)" id="stepNote"></div>
+        <div class="row" style="margin-top:10px">
+          <button id="measure">Measure input register</button>
+          <button class="secondary" id="shots">Run 1,000 shots</button>
+        </div>
+        <div class="readout" id="qOut">Step through the circuit, then measure.</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2 class="h-navy">4 &middot; The circuit</h2>
+    <div class="body">
+      <div class="circ" id="circ"></div>
+      <p style="margin-bottom:0;font-size:14px">The ancilla starts in <code>|1&#10217;</code> and a Hadamard turns it into <code>|&minus;&#10217;</code>. The oracle then writes <code>f(x)</code> as a phase, <code>(&minus;1)<sup>f(x)</sup></code>, on each input branch (phase kickback). The final Hadamards make every amplitude cancel on <code>|00&hellip;0&#10217;</code> when f is balanced, and add up to exactly 1 there when f is constant.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="h-green">5 &middot; Why one query is enough</h2>
+    <div class="body">
+      <p style="margin-top:0">After the last Hadamard layer, the amplitude of the all-zeros outcome is</p>
+      <div class="readout">amp(00&hellip;0) = (1 / 2^n) &middot; &Sigma;&#8339; (&minus;1)^f(x)</div>
+      <p>If f is constant, every term has the same sign, so the amplitude is &plusmn;1 and you always measure <code>00&hellip;0</code>. If f is balanced, half the terms are +1 and half are &minus;1, so the amplitude is exactly 0 and you never measure <code>00&hellip;0</code>.</p>
+      <table class="cmp">
+        <tr class="hd"><th>n</th><th>Classical worst case (certain answer)</th><th>Quantum</th></tr>
+        <tr><td>1</td><td>2 queries</td><td>1 query</td></tr>
+        <tr><td>3</td><td>5 queries</td><td>1 query</td></tr>
+        <tr><td>10</td><td>513 queries</td><td>1 query</td></tr>
+        <tr><td>n</td><td>2<sup>n&minus;1</sup> + 1 queries</td><td>1 query</td></tr>
+      </table>
+      <p style="margin-bottom:0;font-size:14px">A randomised classical algorithm can be right with high probability after a few queries, so the exponential gap is for a guaranteed answer.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 class="h-blue">Learn the theory</h2>
+    <div class="body">
+      <ul style="margin:0;padding-left:1.2em">
+        <li><a href="https://malcolmlow.com/2025/12/09/deutschs-algorithm-in-quantum-computing-the-4-cases/">Deutsch's Algorithm: 4 Oracle Cases &amp; Circuit Diagrams</a> (the n = 1 case explained)</li>
+        <li><a href="https://malcolmlow.com/2025/12/20/deutsch-algorithm-revisited-quantum-vs-classical-implementation-in-qiskit/">Deutsch Algorithm in Qiskit: Classical vs Quantum Code</a></li>
+        <li><a href="https://malcolmlow.com/2026/09/26/deutsch-jozsa-algorithm-quantum-vs-classical-complexity-qiskit/">Deutsch-Jozsa in Qiskit: 4 Constant &amp; Balanced Oracle Examples</a></li>
+        <li><a href="https://malcolmlow.com/2025/12/09/understanding-phase-kickback-in-quantum-computing/">Understanding Phase Kickback in Quantum Computing</a></li>
+        <li><a href="https://malcolmlow.com/2026/06/26/quantum-computing-a-complete-learning-path/">Quantum Computing: A Complete Learning Path</a></li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Built by <a href="https://malcolmlow.com/">Malcolm Low</a>, Singapore Institute of Technology. Part of the Techucation Quantum Series, alongside the <a href="https://myhlow.github.io/chsh-game-simulator/">CHSH Game Simulator</a> and the <a href="https://myhlow.github.io/bloch-sphere-simulator/">Bloch Sphere Simulator</a>. Source on <a href="https://github.com/myhlow/deutsch-jozsa-simulator">GitHub</a>.
+</footer>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  let n = 3, kind = 'mystery', f = [], mask = 0, step = 0, queried = new Set(), mysteryType = '', revealed = false;
+
+  const bits = (x, w) => x.toString(2).padStart(w, '0');
+  const popcount = v => { let c = 0; while (v) { c += v & 1; v >>= 1; } return c; };
+
+  function balancedRandom(N) {
+    const idx = [...Array(N).keys()];
+    for (let i = N - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+    const out = Array(N).fill(0); idx.slice(0, N / 2).forEach(i => out[i] = 1); return out;
+  }
+
+  function build() {
+    const N = 1 << n;
+    if (kind === 'c0') f = Array(N).fill(0);
+    else if (kind === 'c1') f = Array(N).fill(1);
+    else if (kind === 'parity') { if (!mask) mask = 1; f = [...Array(N).keys()].map(x => popcount(x & mask) & 1); }
+    else if (kind === 'random') f = balancedRandom(N);
+    else if (kind === 'custom') { if (f.length !== N) f = Array(N).fill(0); }
+    else if (kind === 'mystery') {
+      const r = Math.random();
+      if (r < 0.25) { f = Array(N).fill(0); mysteryType = 'constant'; }
+      else if (r < 0.5) { f = Array(N).fill(1); mysteryType = 'constant'; }
+      else { f = balancedRandom(N); mysteryType = 'balanced'; }
+      revealed = false;
+    }
+    queried = new Set(); step = 0;
+    render();
+  }
+
+  function classify(arr) {
+    const s = arr.reduce((a, b) => a + b, 0);
+    if (s === 0 || s === arr.length) return 'constant';
+    if (s * 2 === arr.length) return 'balanced';
+    return 'neither';
+  }
+
+  function renderMask() {
+    const row = $('maskRow');
+    if (kind !== 'parity') { row.style.display = 'none'; row.innerHTML = ''; return; }
+    row.style.display = 'flex';
+    let h = '<label>Bits in the parity:</label>';
+    for (let b = n - 1; b >= 0; b--) h += `<label style="font-weight:400"><input type="checkbox" data-b="${b}" ${mask >> b & 1 ? 'checked' : ''}> x${b}</label>`;
+    row.innerHTML = h;
+    row.querySelectorAll('input').forEach(cb => cb.onchange = () => {
+      const b = +cb.dataset.b; mask ^= (1 << b); if (!mask) { mask = 1 << b; cb.checked = true; }
+      build();
+    });
+  }
+
+  function renderTable() {
+    const hide = kind === 'mystery' && !revealed;
+    let h = '';
+    f.forEach((v, x) => {
+      const show = !hide || queried.has(x);
+      const cls = ['cell', show ? (v ? 'one' : 'zero') : 'hidden', queried.has(x) ? 'queried' : '', kind === 'custom' ? 'editable' : ''].join(' ');
+      h += `<div class="${cls}" data-x="${x}"><div class="x">x=${bits(x, n)}</div><div class="f">${show ? v : '?'}</div></div>`;
+    });
+    $('tt').innerHTML = h;
+    $('tt').querySelectorAll('.cell').forEach(c => c.onclick = () => {
+      const x = +c.dataset.x;
+      if (kind === 'custom') { f[x] ^= 1; step = Math.min(step, 3); }
+      queried.add(x);
+      render();
+    });
+    const st = $('ttStatus'), c = classify(f);
+    if (kind === 'mystery' && !revealed) { st.className = 'status'; st.textContent = 'The oracle is hidden. It is either constant or balanced. Query it classically or run the quantum circuit.'; }
+    else if (c === 'neither') { st.className = 'status warn'; st.textContent = 'This f is neither constant nor balanced, so it breaks the Deutsch-Jozsa promise. The quantum circuit still runs, but the all-zeros probability falls between 0 and 1.'; }
+    else { st.className = 'status ok'; st.textContent = `This oracle is ${c}: ${f.reduce((a, b) => a + b, 0)} of ${f.length} outputs are 1.`; }
+  }
+
+  function renderClassical() {
+    const N = 1 << n, worst = N / 2 + 1, q = [...queried];
+    $('qCount').textContent = `Queries: ${q.length}`;
+    $('worst').textContent = `Worst case for certainty: ${worst}`;
+    const st = $('classicalStatus');
+    if (!q.length) { st.className = 'status'; st.textContent = 'No queries yet.'; return; }
+    const vals = new Set(q.map(x => f[x]));
+    if (vals.size > 1) { st.className = 'status ok'; st.textContent = `Two different outputs seen, so f must be balanced. Certain after ${q.length} ${q.length === 1 ? 'query' : 'queries'}.`; }
+    else if (q.length >= worst) { st.className = 'status ok'; st.textContent = `${q.length} identical outputs is more than half the inputs, so f must be constant. That took ${q.length} queries.`; }
+    else { st.className = 'status warn'; st.textContent = `All ${q.length} outputs so far equal ${[...vals][0]}. Not certain yet: f could still be balanced until you have seen ${worst} matching outputs.`; }
+  }
+
+  function amplitudes(s) {
+    const N = 1 << n; let a = Array(N).fill(0);
+    if (s === 0) { a[0] = 1; return a; }
+    const u = 1 / Math.sqrt(N);
+    if (s === 1) return a.map(() => u);
+    if (s === 2) return f.map(v => (v ? -u : u));
+    for (let y = 0; y < N; y++) { let t = 0; for (let x = 0; x < N; x++) t += (f[x] ^ (popcount(x & y) & 1)) ? -1 : 1; a[y] = t / N; }
+    return a;
+  }
+
+  function renderQuantum() {
+    document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('active', +b.dataset.s === step));
+    const a = amplitudes(step), N = a.length, bars = $('bars');
+    let h = '<div class="axis"></div>';
+    a.forEach((v, y) => {
+      const pct = Math.abs(v) * 50, top = v >= 0 ? 50 - pct : 50, col = v >= 0 ? '#1e5c87' : '#c0392b';
+      h += `<div class="bar" title="|${bits(y, n)}⟩ amplitude ${v.toFixed(3)}"><div class="fill" style="top:${top}%;height:${Math.max(pct, v ? 0.8 : 0)}%;background:${col}"></div>${N <= 16 ? `<div class="lbl">${bits(y, n)}</div>` : ''}</div>`;
+    });
+    bars.innerHTML = h;
+    const notes = [
+      'Input register starts in |00…0⟩ (ancilla in |1⟩, not shown). All amplitude sits on one basis state.',
+      'Hadamards spread the input register into an equal superposition: every amplitude is +1/√(2^n).',
+      'The single oracle query flips the sign of every branch where f(x) = 1. Red bars are negative amplitudes.',
+      'The final Hadamards interfere the branches. Only the all-zeros bar decides the answer.'
+    ];
+    $('stepNote').textContent = notes[step];
+  }
+
+  function p0() { const a = amplitudes(3); return a[0] * a[0]; }
+
+  function verdict(outcome) {
+    return outcome === 0 ? 'all zeros, so f is CONSTANT' : 'not all zeros, so f is BALANCED';
+  }
+
+  function sample() {
+    const a = amplitudes(3), r = Math.random(); let c = 0;
+    for (let y = 0; y < a.length; y++) { c += a[y] * a[y]; if (r < c) return y; }
+    return a.length - 1;
+  }
+
+  function render() { renderMask(); renderTable(); renderClassical(); renderQuantum(); renderCircuit(); }
+
+  function renderCircuit() {
+    const rows = n + 1, W = 560, rowH = 42, H = rows * rowH + 16, x0 = 70;
+    const gx = [130, 260, 390], mx = 480;
+    let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Deutsch-Jozsa circuit for n = ${n}">`;
+    for (let r = 0; r < rows; r++) {
+      const y = 24 + r * rowH, isAnc = r === n;
+      s += `<text x="8" y="${y + 5}" font-size="13" fill="#2c3e50">${isAnc ? '|1⟩' : '|0⟩'}</text>`;
+      s += `<text x="34" y="${y + 5}" font-size="11" fill="#566573">${isAnc ? 'anc' : 'x' + (n - 1 - r)}</text>`;
+      s += `<line x1="${x0}" y1="${y}" x2="${isAnc ? 420 : mx}" y2="${y}" stroke="#1a2f45" stroke-width="1.5"/>`;
+      s += `<rect x="${gx[0] - 15}" y="${y - 14}" width="30" height="28" rx="4" fill="#fff" stroke="#1e5c87" stroke-width="2"/><text x="${gx[0]}" y="${y + 5}" font-size="14" text-anchor="middle" fill="#1e5c87">H</text>`;
+      if (!isAnc) {
+        s += `<rect x="${gx[2] - 15}" y="${y - 14}" width="30" height="28" rx="4" fill="#fff" stroke="#1e5c87" stroke-width="2"/><text x="${gx[2]}" y="${y + 5}" font-size="14" text-anchor="middle" fill="#1e5c87">H</text>`;
+        s += `<rect x="${mx - 14}" y="${y - 13}" width="28" height="26" rx="4" fill="#fef9e7" stroke="#b7950b" stroke-width="2"/><path d="M${mx - 9} ${y + 6} Q${mx} ${y - 8} ${mx + 9} ${y + 6}" fill="none" stroke="#b7950b" stroke-width="1.5"/><line x1="${mx}" y1="${y + 6}" x2="${mx + 7}" y2="${y - 6}" stroke="#b7950b" stroke-width="1.5"/>`;
+      }
+    }
+    const top = 24 - 18, h = (rows - 1) * rowH + 36;
+    s += `<rect x="${gx[1] - 32}" y="${top}" width="64" height="${h}" rx="6" fill="#f4ecf7" stroke="#6c3483" stroke-width="2"/><text x="${gx[1]}" y="${top + h / 2 + 5}" font-size="15" text-anchor="middle" fill="#6c3483">U_f</text>`;
+    s += '</svg>';
+    $('circ').innerHTML = s;
+  }
+
+  $('n').onchange = e => { n = +e.target.value; mask = 1; f = []; build(); };
+  $('oracle').onchange = e => { kind = e.target.value; if (kind === 'custom') f = Array(1 << n).fill(0); build(); };
+  $('newMystery').onclick = () => { $('oracle').value = 'mystery'; kind = 'mystery'; build(); };
+  $('resetClassical').onclick = () => { queried = new Set(); render(); };
+  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => { step = +b.dataset.s; renderQuantum(); });
+
+  $('measure').onclick = () => {
+    step = 3; renderQuantum();
+    const y = sample(), P = p0();
+    let msg = `Measured |${bits(y, n)}⟩: ${verdict(y)}.\nP(all zeros) = ${P.toFixed(3)}`;
+    if (kind === 'mystery') { msg += `\nMystery revealed: the oracle was ${mysteryType}.`; revealed = true; renderTable(); }
+    if (classify(f) === 'neither') msg += '\nNote: this f breaks the promise, so one shot is not conclusive.';
+    $('qOut').textContent = msg;
+  };
+
+  $('shots').onclick = () => {
+    step = 3; renderQuantum();
+    let zeros = 0; for (let i = 0; i < 1000; i++) if (sample() === 0) zeros++;
+    let msg = `1,000 shots: all-zeros ${zeros} times, other outcomes ${1000 - zeros} times.\nP(all zeros) = ${p0().toFixed(3)}`;
+    if (kind === 'mystery') { msg += `\nMystery revealed: the oracle was ${mysteryType}.`; revealed = true; renderTable(); }
+    $('qOut').textContent = msg;
+  };
+
+  build();
+})();
+</script>
+</body>
+</html>
