@@ -59,13 +59,20 @@
   a{color:var(--blue)}
   footer{max-width:980px;margin:0 auto;padding:10px 20px 40px;font-size:13px;color:var(--muted)}
   .pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:12px;background:#eaf4fb;color:var(--blue)}
+  button.guess{background:var(--gold);border-color:var(--gold);min-width:110px}
+  .score{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .score div{background:#f8fbfd;border:1px solid var(--line);border-radius:6px;padding:8px 10px;text-align:center;font-size:13px}
+  .score b{display:block;font-size:20px;color:var(--navy)}
+  .verdict{font-size:18px;font-weight:700}
+  .cell.locked{opacity:.55;cursor:not-allowed}
+  .locked-note{font-size:13px;color:var(--purple);font-weight:600}
 </style>
 </head>
 <body>
 <header><div class="wrap">
   <div class="tag">Quantum Series &middot; Interactive Simulator</div>
   <h1>Deutsch-Jozsa Algorithm Simulator</h1>
-  <p>Pick an oracle that is either constant or balanced. Try to tell which by querying it classically, then run the quantum circuit and see a single query decide the answer.</p>
+  <p>Play the guessing game: check up to half the inputs of a hidden oracle, guess whether it is constant or balanced, then watch the quantum circuit answer with certainty using a single query.</p>
 </div></header>
 
 <main>
@@ -101,9 +108,18 @@
     <section class="card">
       <h2 class="h-gold">2 &middot; Classical approach</h2>
       <div class="body">
-        <p style="margin-top:0">Tap any input in the table above to query the oracle once. You can stop as soon as you are certain.</p>
+        <p style="margin-top:0" id="classicalIntro">Tap any input in the table above to query the oracle once. You can stop as soon as you are certain.</p>
         <div class="row"><span class="pill" id="qCount">Queries: 0</span><span class="pill" id="worst"></span></div>
         <div class="status" id="classicalStatus">No queries yet.</div>
+        <div id="guessArea" style="display:none;margin-top:12px">
+          <div style="font-weight:700;margin-bottom:6px">Your guess:</div>
+          <div class="row">
+            <button id="guessC" class="guess">Constant</button>
+            <button id="guessB" class="guess">Balanced</button>
+            <button id="nextRound" class="secondary" style="display:none">Next round &rarr;</button>
+          </div>
+          <div class="score" id="score"></div>
+        </div>
         <div class="row" style="margin-top:10px"><button class="secondary" id="resetClassical">Reset queries</button></div>
       </div>
     </section>
@@ -175,7 +191,11 @@
 <script>
 (function(){
   const $ = id => document.getElementById(id);
-  let n = 3, kind = 'mystery', f = [], mask = 0, step = 0, queried = new Set(), mysteryType = '', revealed = false;
+  let n = 3, kind = 'mystery', f = [], mask = 0, step = 0, queried = new Set(), mysteryType = '', revealed = false, guessed = null;
+  const score = { rounds: 0, correct: 0, queries: 0 };
+  const isGame = () => kind === 'mystery';
+  const budget = () => (1 << n) / 2;
+  const quantumLocked = () => isGame() && !guessed;
 
   const bits = (x, w) => x.toString(2).padStart(w, '0');
   const popcount = v => { let c = 0; while (v) { c += v & 1; v >>= 1; } return c; };
@@ -198,9 +218,9 @@
       if (r < 0.25) { f = Array(N).fill(0); mysteryType = 'constant'; }
       else if (r < 0.5) { f = Array(N).fill(1); mysteryType = 'constant'; }
       else { f = balancedRandom(N); mysteryType = 'balanced'; }
-      revealed = false;
+      revealed = false; guessed = null;
     }
-    queried = new Set(); step = 0;
+    queried = new Set(); step = isGame() ? 1 : 0;
     render();
   }
 
@@ -227,25 +247,61 @@
   function renderTable() {
     const hide = kind === 'mystery' && !revealed;
     let h = '';
+    const out = isGame() && !guessed && queried.size >= budget();
     f.forEach((v, x) => {
       const show = !hide || queried.has(x);
-      const cls = ['cell', show ? (v ? 'one' : 'zero') : 'hidden', queried.has(x) ? 'queried' : '', kind === 'custom' ? 'editable' : ''].join(' ');
+      const locked = isGame() && !queried.has(x) && (guessed || out);
+      const cls = ['cell', show ? (v ? 'one' : 'zero') : 'hidden', queried.has(x) ? 'queried' : '', kind === 'custom' ? 'editable' : '', locked ? 'locked' : ''].join(' ');
       h += `<div class="${cls}" data-x="${x}"><div class="x">x=${bits(x, n)}</div><div class="f">${show ? v : '?'}</div></div>`;
     });
     $('tt').innerHTML = h;
     $('tt').querySelectorAll('.cell').forEach(c => c.onclick = () => {
       const x = +c.dataset.x;
+      if (isGame() && (guessed || (queried.size >= budget() && !queried.has(x)))) return;
       if (kind === 'custom') { f[x] ^= 1; step = Math.min(step, 3); }
       queried.add(x);
       render();
     });
     const st = $('ttStatus'), c = classify(f);
-    if (kind === 'mystery' && !revealed) { st.className = 'status'; st.textContent = 'The oracle is hidden. It is either constant or balanced. Query it classically or run the quantum circuit.'; }
+    if (kind === 'mystery' && !revealed) { st.className = 'status'; st.textContent = `The oracle is hidden. It is either constant or balanced (50/50). You may check up to ${budget()} of the ${f.length} inputs, then make your guess.`; }
     else if (c === 'neither') { st.className = 'status warn'; st.textContent = 'This f is neither constant nor balanced, so it breaks the Deutsch-Jozsa promise. The quantum circuit still runs, but the all-zeros probability falls between 0 and 1.'; }
     else { st.className = 'status ok'; st.textContent = `This oracle is ${c}: ${f.reduce((a, b) => a + b, 0)} of ${f.length} outputs are 1.`; }
   }
 
+  function renderScore() {
+    const avg = score.rounds ? (score.queries / score.rounds).toFixed(1) : '0';
+    $('score').innerHTML = `<div>You (classical)<b>${score.correct} / ${score.rounds}</b>avg ${avg} queries</div><div>Quantum circuit<b>${score.rounds} / ${score.rounds}</b>1 query every time</div>`;
+  }
+
+  function renderGame() {
+    const q = [...queried], left = budget() - q.length;
+    $('guessArea').style.display = 'block';
+    $('resetClassical').style.display = 'none';
+    $('classicalIntro').textContent = `Mystery round: tap up to ${budget()} inputs to check the oracle, then guess. Can you beat a circuit that only ever needs one query?`;
+    $('qCount').textContent = `Queries: ${q.length} / ${budget()}`;
+    $('worst').textContent = `Certainty needs ${budget() + 1}`;
+    $('guessC').disabled = $('guessB').disabled = !!guessed;
+    $('nextRound').style.display = guessed ? 'inline-block' : 'none';
+    renderScore();
+    const st = $('classicalStatus');
+    if (guessed) {
+      const right = guessed === mysteryType;
+      st.className = 'status ' + (right ? 'ok' : 'bad');
+      st.innerHTML = `<span class="verdict">${right ? '&#10004; Correct!' : '&#10008; Wrong.'}</span> You guessed <b>${guessed}</b> after ${q.length} ${q.length === 1 ? 'query' : 'queries'}; the oracle was <b>${mysteryType}</b>. The quantum circuit below used one query and was certain.`;
+      return;
+    }
+    const vals = new Set(q.map(x => f[x]));
+    if (!q.length) { st.className = 'status'; st.textContent = `No queries yet. You have ${budget()} checks.`; }
+    else if (vals.size > 1) { st.className = 'status ok'; st.textContent = 'You have seen both a 0 and a 1, so it must be balanced. Lock in your guess!'; }
+    else if (left > 0) { st.className = 'status warn'; st.textContent = `All ${q.length} outputs equal ${[...vals][0]} so far. ${left} ${left === 1 ? 'check' : 'checks'} left. Keep checking or guess now.`; }
+    else { st.className = 'status warn'; st.textContent = `Out of checks: all ${q.length} outputs equal ${[...vals][0]}, but the other half is still unseen. Classically you cannot be sure, so make your best guess.`; }
+  }
+
   function renderClassical() {
+    if (isGame()) { renderGame(); return; }
+    $('guessArea').style.display = 'none';
+    $('resetClassical').style.display = '';
+    $('classicalIntro').textContent = 'Tap any input in the table above to query the oracle once. You can stop as soon as you are certain.';
     const N = 1 << n, worst = N / 2 + 1, q = [...queried];
     $('qCount').textContent = `Queries: ${q.length}`;
     $('worst').textContent = `Worst case for certainty: ${worst}`;
@@ -268,7 +324,12 @@
   }
 
   function renderQuantum() {
-    document.querySelectorAll('#steps button').forEach(b => b.classList.toggle('active', +b.dataset.s === step));
+    const lock = quantumLocked();
+    if (lock && step > 1) step = 1;
+    document.querySelectorAll('#steps button').forEach(b => { b.classList.toggle('active', +b.dataset.s === step); b.disabled = lock && +b.dataset.s > 1; });
+    $('measure').disabled = $('shots').disabled = lock;
+    if (lock) $('qOut').textContent = 'Locked until you guess: the later steps would give the answer away.';
+    else if ($('qOut').textContent.startsWith('Locked')) $('qOut').textContent = 'Step through the circuit, then measure.';
     const a = amplitudes(step), N = a.length, bars = $('bars');
     let h = '<div class="axis"></div>';
     a.forEach((v, y) => {
@@ -321,21 +382,35 @@
   }
 
   $('n').onchange = e => { n = +e.target.value; mask = 1; f = []; build(); };
-  $('oracle').onchange = e => { kind = e.target.value; if (kind === 'custom') f = Array(1 << n).fill(0); build(); };
+  $('oracle').onchange = e => { kind = e.target.value; $('qOut').textContent = 'Step through the circuit, then measure.'; if (kind === 'custom') f = Array(1 << n).fill(0); build(); };
   $('newMystery').onclick = () => { $('oracle').value = 'mystery'; kind = 'mystery'; build(); };
   $('resetClassical').onclick = () => { queried = new Set(); render(); };
-  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => { step = +b.dataset.s; renderQuantum(); });
+  document.querySelectorAll('#steps button').forEach(b => b.onclick = () => { if (b.disabled) return; step = +b.dataset.s; renderQuantum(); });
+
+  function guess(g) {
+    if (!isGame() || guessed) return;
+    guessed = g; revealed = true;
+    score.rounds++; score.queries += queried.size; if (g === mysteryType) score.correct++;
+    render();
+    $('measure').click();
+    document.getElementById('steps').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  $('guessC').onclick = () => guess('constant');
+  $('guessB').onclick = () => guess('balanced');
+  $('nextRound').onclick = () => { build(); document.querySelector('main').scrollIntoView({ behavior: 'smooth' }); };
 
   $('measure').onclick = () => {
+    if (quantumLocked()) return;
     step = 3; renderQuantum();
     const y = sample(), P = p0();
     let msg = `Measured |${bits(y, n)}⟩: ${verdict(y)}.\nP(all zeros) = ${P.toFixed(3)}`;
-    if (kind === 'mystery') { msg += `\nMystery revealed: the oracle was ${mysteryType}.`; revealed = true; renderTable(); }
+    if (kind === 'mystery') { msg += `\nOne query, and the circuit is certain: the oracle was ${mysteryType}.`; revealed = true; renderTable(); }
     if (classify(f) === 'neither') msg += '\nNote: this f breaks the promise, so one shot is not conclusive.';
     $('qOut').textContent = msg;
   };
 
   $('shots').onclick = () => {
+    if (quantumLocked()) return;
     step = 3; renderQuantum();
     let zeros = 0; for (let i = 0; i < 1000; i++) if (sample() === 0) zeros++;
     let msg = `1,000 shots: all-zeros ${zeros} times, other outcomes ${1000 - zeros} times.\nP(all zeros) = ${p0().toFixed(3)}`;

@@ -7,7 +7,8 @@ An interactive, single-page simulator of the Deutsch-Jozsa algorithm.
 ## What it does
 
 - Choose 1 to 4 input qubits (n = 1 is Deutsch's algorithm).
-- Pick an oracle: a hidden mystery oracle, constant 0, constant 1, a balanced parity function, a random balanced function, or a custom truth table you edit by tapping cells.
+- Play the guessing game: a hidden mystery oracle lets you check up to half the inputs, then guess constant or balanced. Your guess is marked, the quantum circuit answers with one query, and a scoreboard tracks you against the circuit.
+- Or pick an oracle directly: constant 0, constant 1, a balanced parity function, a random balanced function, or a custom truth table you edit by tapping cells.
 - Query the oracle classically and see how many queries a guaranteed answer needs (worst case 2^(n-1) + 1).
 - Step through the quantum circuit state by state, with the amplitudes drawn as a signed bar chart, then measure once or run 1,000 shots.
 
