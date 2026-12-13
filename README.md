@@ -26,6 +26,7 @@ It is one HTML file with no dependencies. Open `index.html` in any browser.
 
 ## Learn the theory
 
+- [How to Play the Deutsch-Jozsa Simulator](https://malcolmlow.com/2026/12/13/deutsch-jozsa-simulator-constant-balanced-oracle-game/) (game guide and three experiments)
 - [Deutsch's Algorithm: 4 Oracle Cases & Circuit Diagrams](https://malcolmlow.com/2025/12/09/deutschs-algorithm-in-quantum-computing-the-4-cases/)
 - [Deutsch Algorithm in Qiskit: Classical vs Quantum Code](https://malcolmlow.com/2025/12/20/deutsch-algorithm-revisited-quantum-vs-classical-implementation-in-qiskit/)
 - [Deutsch-Jozsa in Qiskit: 4 Constant & Balanced Oracle Examples](https://malcolmlow.com/2026/09/26/deutsch-jozsa-algorithm-quantum-vs-classical-complexity-qiskit/)
